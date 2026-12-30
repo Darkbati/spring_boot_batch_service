@@ -1,0 +1,80 @@
+package com.gilbert.spring_boot_batch_service.batch.simple;
+
+import com.gilbert.spring_boot_batch_service.core.annotation.ServiceBatchJob;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.step.Step;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.core.step.tasklet.Tasklet;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.batch.infrastructure.item.support.ListItemReader;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import java.util.List;
+import java.util.stream.IntStream;
+
+/**
+ * Spring Batch 기본 실행 모델(Job -> Step -> Chunk)을 보여주는 심플 청크 잡.
+ * - insertStep: 50개 항목을 청크(10개) 단위로 테스트 테이블에 저장
+ * - verifyStep: 저장된 행 수를 검증하는 Tasklet
+ */
+@Slf4j
+@RequiredArgsConstructor
+@Configuration
+public class SimpleChunkJobConfig {
+    public static final String JOB_NAME = "SimpleChunk_Job";
+    public static final String INSERT_STEP_NAME = "insertStep";
+    public static final String VERIFY_STEP_NAME = "verifyStep";
+    public static final String TEST_TABLE = "SIMPLE_BATCH_TEST_DATA";
+    private static final int ROW_COUNT = 50;
+
+    private final JobRepository jobRepository;
+    private final PlatformTransactionManager transactionManager;
+    private final JdbcTemplate jdbcTemplate;
+
+    @ServiceBatchJob(name = JOB_NAME, description = "Simple chunk job with insert and verify steps")
+    @Bean
+    public Job simpleChunkJob() {
+        return new JobBuilder(JOB_NAME, jobRepository)
+                .start(insertStep())
+                .next(verifyStep())
+                .build();
+    }
+
+    @Bean
+    public Step insertStep() {
+        return new StepBuilder(INSERT_STEP_NAME, jobRepository)
+                .chunk(10, transactionManager)
+                .reader(new ListItemReader<>(buildRows(ROW_COUNT)))
+                .writer(items -> items.forEach(item ->
+                        jdbcTemplate.update("INSERT INTO " + TEST_TABLE + " (name, processed) VALUES (?, 1)", item.toString())))
+                .build();
+    }
+
+    @Bean
+    public Step verifyStep() {
+        Tasklet verifyTasklet = (contribution, chunkContext) -> {
+            Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + TEST_TABLE, Integer.class);
+            log.info("[{}] inserted rows: {}", JOB_NAME, count);
+            if (count == null || count < ROW_COUNT) {
+                throw new IllegalStateException("Expected at least " + ROW_COUNT + " rows, found: " + count);
+            }
+            return RepeatStatus.FINISHED;
+        };
+        return new StepBuilder(VERIFY_STEP_NAME, jobRepository)
+                .tasklet(verifyTasklet)
+                .build();
+    }
+
+    private List<String> buildRows(int count) {
+        return IntStream.rangeClosed(1, count)
+                .mapToObj(i -> "row-" + i)
+                .toList();
+    }
+}
