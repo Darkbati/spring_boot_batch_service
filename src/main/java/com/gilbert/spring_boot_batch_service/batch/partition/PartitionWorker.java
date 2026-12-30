@@ -3,7 +3,7 @@ package com.gilbert.spring_boot_batch_service.batch.partition;
 import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.configuration.annotation.StepScope;
-import org.springframework.batch.item.*;
+import org.springframework.batch.infrastructure.item.*;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 

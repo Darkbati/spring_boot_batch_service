@@ -2,7 +2,7 @@ package com.gilbert.spring_boot_batch_service.dto;
 
 import lombok.Builder;
 import lombok.Data;
-import org.springframework.batch.core.JobParameter;
+import org.springframework.batch.core.job.parameters.JobParameter;
 
 import java.time.LocalDateTime;
 import java.util.Map;

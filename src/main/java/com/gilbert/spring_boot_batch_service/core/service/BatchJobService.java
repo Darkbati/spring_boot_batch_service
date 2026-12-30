@@ -6,9 +6,15 @@ import com.gilbert.spring_boot_batch_service.dto.BatchJob;
 import com.gilbert.spring_boot_batch_service.dto.BatchJobData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.*;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameter;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.step.StepExecution;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.configuration.JobRegistry;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.stereotype.Service;
 
@@ -106,7 +112,8 @@ public class BatchJobService {
                 .use(batchJobData.isUse())
                 .executeId(instance.getInstanceId())
                 .executeLasted(execution.getEndTime())
-                .parameters(execution.getJobParameters().getParameters())
+                .parameters(execution.getJobParameters().parameters().stream()
+                        .collect(java.util.stream.Collectors.toMap(JobParameter::name, p -> p)))
                 .build();
     }
 
@@ -122,6 +129,7 @@ public class BatchJobService {
         }
 
         JobExecution jobExecution = jobExplorer.getJobExecution(instance.getInstanceId());
-        return jobExecution.getJobParameters().getParameters();
+        return jobExecution.getJobParameters().parameters().stream()
+                .collect(Collectors.toMap(JobParameter::name, p -> p));
     }
 }

@@ -4,10 +4,11 @@ import com.gilbert.spring_boot_batch_service.core.annotation.ServiceBatchJob;
 import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.Step;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -30,6 +31,7 @@ public class PartitionConfig {
     private final TaskletStep taskletStep;
 
     private final TaskExecutor taskExecutor;
+    private final PlatformTransactionManager transactionManager;
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
@@ -43,7 +45,7 @@ public class PartitionConfig {
     @Bean
     public Step partitiopnMasterStep(JobRepository jobRepository, Step partitiopnWorkerStep) {
         return new StepBuilder(JOB_SUB_STEP, jobRepository)
-                .partitioner(partitiopnWorkerStep.getName(), partitionMasterStep)
+                .partitioner(partitiopnWorkerStep)
                 .step(partitiopnWorkerStep)
                 .gridSize(3)
                 .taskExecutor(taskExecutor)
@@ -53,7 +55,7 @@ public class PartitionConfig {
     @Bean
     public Step partitiopnWorkerStep(JobRepository jobRepository) {
         return new StepBuilder(JOB_FIRST_STEP, jobRepository)
-                .<List<BatchData>, List<BatchData>>chunk(5)
+                .<List<BatchData>, List<BatchData>>chunk(5, transactionManager)
                 .reader(partitionWorker)
                 .writer(partitionWorker)
                 .build();
