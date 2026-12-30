@@ -4,7 +4,7 @@ import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.configuration.annotation.StepScope;
-import org.springframework.batch.item.*;
+import org.springframework.batch.infrastructure.item.*;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

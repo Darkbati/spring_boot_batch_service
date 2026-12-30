@@ -2,10 +2,12 @@ package com.gilbert.spring_boot_batch_service.config;
 
 import com.gilbert.spring_boot_batch_service.core.multipleExecutor.MultipleExecutionFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.batch.core.configuration.JobRegistry;
-import org.springframework.batch.core.configuration.support.JobRegistryBeanPostProcessor;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
+import org.springframework.batch.core.configuration.JobRegistry;
+import org.springframework.batch.core.configuration.support.MapJobRegistry;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -20,14 +22,11 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 @RequiredArgsConstructor
 @Configuration
 public class BatchConfig {
-    private final JobRegistry jobRegistry;
     private final ThreadPoolTaskExecutor threadPoolTaskExecutor;
 
     @Bean
-    public BeanPostProcessor jobRegistryBeanPostProcessor() {
-        JobRegistryBeanPostProcessor postProcessor = new JobRegistryBeanPostProcessor();
-        postProcessor.setJobRegistry(jobRegistry);
-        return postProcessor;
+    public JobRegistry jobRegistry() {
+        return new MapJobRegistry();
     }
 
     @Bean

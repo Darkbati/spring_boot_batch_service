@@ -7,12 +7,12 @@ import com.gilbert.spring_boot_batch_service.dto.JobExecuter;
 import com.gilbert.spring_boot_batch_service.dto.JobExecutionData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.batch.core.Job;
-import org.springframework.batch.core.JobExecution;
-import org.springframework.batch.core.JobInstance;
-import org.springframework.batch.core.JobParameters;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.JobInstance;
+import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.configuration.JobRegistry;
-import org.springframework.batch.core.explore.JobExplorer;
+import org.springframework.batch.core.repository.explore.JobExplorer;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.core.task.TaskExecutor;
@@ -77,7 +77,7 @@ public class BatchExecutionService {
             parameter.put(RUN_ID, runId);
         }
 
-        JobParameters jobParameters = new JobParameters(JobParameterUtil.convertRawToParamMap(jobExecuter.getParameter()));
+        JobParameters jobParameters = new JobParameters(new java.util.HashSet<>(JobParameterUtil.convertRawToParamMap(jobExecuter.getParameter()).values()));
         JobExecution jobExecution = jobLauncher.run(job, jobParameters);
         log.info("Starting {} with {} and Status {}", jobExecuter.getName(), jobExecuter, jobExecution.getStatus().name());
 
