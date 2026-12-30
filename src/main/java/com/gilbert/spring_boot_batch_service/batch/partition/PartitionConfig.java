@@ -26,7 +26,7 @@ public class PartitionConfig {
     private final String JOB_SUB_STEP = "PartitionWorker";
     private final String JOB_NEXT_STEP = "PartitionTaskletStep";
 
-    private final PartitionMasterStep partitionMasterStep;
+    private final org.springframework.batch.core.partition.Partitioner partitionMasterStep;
     private final PartitionWorker partitionWorker;
     private final TaskletStep taskletStep;
 
@@ -45,7 +45,7 @@ public class PartitionConfig {
     @Bean
     public Step partitiopnMasterStep(JobRepository jobRepository, Step partitiopnWorkerStep) {
         return new StepBuilder(JOB_SUB_STEP, jobRepository)
-                .partitioner(partitiopnWorkerStep)
+                .partitioner("partitionMaster", partitionMasterStep)
                 .step(partitiopnWorkerStep)
                 .gridSize(3)
                 .taskExecutor(taskExecutor)
@@ -55,7 +55,7 @@ public class PartitionConfig {
     @Bean
     public Step partitiopnWorkerStep(JobRepository jobRepository) {
         return new StepBuilder(JOB_FIRST_STEP, jobRepository)
-                .<List<BatchData>, List<BatchData>>chunk(5, transactionManager)
+                .<BatchData, BatchData>chunk(5, transactionManager)
                 .reader(partitionWorker)
                 .writer(partitionWorker)
                 .build();

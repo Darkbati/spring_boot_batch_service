@@ -8,7 +8,6 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.builder.FlowBuilder;
 import org.springframework.batch.core.job.builder.JobBuilder;
-import org.springframework.batch.core.job.builder.FlowJobBuilder;
 import org.springframework.batch.core.job.flow.Flow;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -33,11 +32,11 @@ public class ParallelStepConfig {
                 .build();
 
         Flow flow2 = new FlowBuilder<Flow>("flow2")
-                .start(parallelStep1())
+                .start(parallelStep2())
                 .build();
 
         Flow flow3 = new FlowBuilder<Flow>("flow3")
-                .start(parallelStep1())
+                .start(parallelStep3())
                 .build();
 
         Flow parallelStepFlow = new FlowBuilder<Flow>("parallelStepFlow")
@@ -47,49 +46,49 @@ public class ParallelStepConfig {
 
         return new JobBuilder(JOB_NAME, jobRepository)
                 .start(parallelStepFlow)
-                .build()
+                .end()
                 .build();
     }
 
-    @StepScope
+    @Bean
     public Step parallelStep1() {
         return new StepBuilder("step1", jobRepository)
                 .tasklet((contribution, chunkContext) -> {
                     for (int i = 1; i < 10; i++) {
-                        log.info("[Step] : {}", i);
+                        log.info("[Step1] : {}", i);
                     }
                     return RepeatStatus.FINISHED;
                 }).build();
     }
 
-    @StepScope
+    @Bean
     public Step parallelStep2() {
         return new StepBuilder("step2", jobRepository)
                 .tasklet((contribution, chunkContext) -> {
                     for (int i = 11; i < 21; i++) {
-                        log.info("[Step] : {}", i);
+                        log.info("[Step2] : {}", i);
                     }
                     return RepeatStatus.FINISHED;
                 }).build();
     }
 
-    @StepScope
+    @Bean
     public Step parallelStep3() {
         return new StepBuilder("step3", jobRepository)
                 .tasklet((contribution, chunkContext) -> {
                     for (int i = 21; i < 31; i++) {
-                        log.info("[Step] : {}", i);
+                        log.info("[Step3] : {}", i);
                     }
                     return RepeatStatus.FINISHED;
                 }).build();
     }
 
-    @StepScope
+    @Bean
     public Step parallelStep4() {
         return new StepBuilder("step4", jobRepository)
                 .tasklet((contribution, chunkContext) -> {
                     for (int i = 31; i < 41; i++) {
-                        log.info("[Step] : {}", i);
+                        log.info("[Step4] : {}", i);
                     }
                     return RepeatStatus.FINISHED;
                 }).build();

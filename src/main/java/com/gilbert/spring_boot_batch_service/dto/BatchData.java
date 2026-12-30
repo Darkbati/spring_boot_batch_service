@@ -4,4 +4,7 @@ import lombok.Data;
 
 @Data
 public class BatchData {
+    private Long id;
+    private String name;
+    private Integer processed;
 }
