@@ -1,0 +1,97 @@
+# Apply with: kubectl apply -f k8s/spring-batch.yaml
+# First create the real secret: kubectl create secret generic spring-batch-secret --from-literal=DB_PASSWORD=<password>
+# (the Secret below is a placeholder so `kubectl apply` is idempotent in dry-run/CI checks)
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spring-batch-config
+data:
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_NAME: "spring_batch"
+  DB_USERNAME: "batch_user"
+  SPRING_PROFILES_ACTIVE: "local"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: spring-batch-secret
+type: Opaque
+stringData:
+  DB_PASSWORD: "change-me"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spring-batch-runtime
+  labels:
+    app: spring-batch
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spring-batch
+  template:
+    metadata:
+      labels:
+        app: spring-batch
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: spring-batch
+          image: spring-batch-runtime:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: spring-batch-config
+            - secretRef:
+                name: spring-batch-secret
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                configMapKeyRef:
+                  name: spring-batch-config
+                  key: SPRING_PROFILES_ACTIVE
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spring-batch
+  labels:
+    app: spring-batch
+spec:
+  type: ClusterIP
+  selector:
+    app: spring-batch
+  ports:
+    - port: 8080
+      targetPort: 8080
