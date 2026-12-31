@@ -20,7 +20,7 @@ import org.springframework.core.task.SimpleAsyncTaskExecutor;
 @RequiredArgsConstructor
 @Configuration
 public class ParallelStepConfig {
-    private final String JOB_NAME = "Parralel_Job";
+    private final String JOB_NAME = "Parallel_Job";
     private final JobRepository jobRepository;
 
     @ServiceBatchJob(name = JOB_NAME, description = "")

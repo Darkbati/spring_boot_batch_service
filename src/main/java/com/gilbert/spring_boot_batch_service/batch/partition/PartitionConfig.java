@@ -38,25 +38,25 @@ public class PartitionConfig {
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
-    public Job partitionJob(JobRepository jobRepository, Step partitiopnMasterStep, Step partitiopnTaskletStep) {
+    public Job partitionJob(JobRepository jobRepository, Step partitionMasterStep, Step partitionTaskletStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
-                .start(partitiopnMasterStep)
-                .next(partitiopnTaskletStep)
+                .start(partitionMasterStep)
+                .next(partitionTaskletStep)
                 .build();
     }
 
     @Bean
-    public Step partitiopnMasterStep(JobRepository jobRepository, Step partitiopnWorkerStep) {
+    public Step partitionMasterStep(JobRepository jobRepository, Step partitionWorkerStep) {
         return new StepBuilder(JOB_FIRST_STEP, jobRepository)
                 .partitioner("partitionMaster", partitionMasterStep)
-                .step(partitiopnWorkerStep)
+                .step(partitionWorkerStep)
                 .gridSize(3)
                 .taskExecutor(taskExecutor)
                 .build();
     }
 
     @Bean
-    public Step partitiopnWorkerStep(JobRepository jobRepository) {
+    public Step partitionWorkerStep(JobRepository jobRepository) {
         JdbcBatchItemWriter<BatchData> writer = new JdbcBatchItemWriter<>();
         writer.setDataSource(dataSource);
         writer.setSql("INSERT INTO " + PartitionWorker.PARTITION_TARGET_TABLE + " (id, name, processed) VALUES (:id, :name, :processed)");
@@ -72,7 +72,7 @@ public class PartitionConfig {
     }
 
     @Bean
-    public Step partitiopnTaskletStep(JobRepository jobRepository) {
+    public Step partitionTaskletStep(JobRepository jobRepository) {
         return new StepBuilder(JOB_NEXT_STEP, jobRepository)
                 .tasklet(taskletStep)
                 .build();
