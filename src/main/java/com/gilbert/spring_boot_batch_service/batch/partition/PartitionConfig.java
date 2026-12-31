@@ -9,12 +9,14 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.DataAccessException;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskExecutor;
-
-import java.util.List;
+import org.springframework.batch.infrastructure.item.database.BeanPropertyItemSqlParameterSourceProvider;
+import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
+import javax.sql.DataSource;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -32,37 +34,45 @@ public class PartitionConfig {
 
     private final TaskExecutor taskExecutor;
     private final PlatformTransactionManager transactionManager;
+    private final DataSource dataSource;
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
-    public Job partitionJob(JobRepository jobRepository, Step partitiopnMasterStep, Step partitiopnTaskletStep) {
+    public Job partitionJob(JobRepository jobRepository, Step partitionMaster, Step partitionTaskletStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
-                .start(partitiopnMasterStep)
-                .next(partitiopnTaskletStep)
+                .start(partitionMaster)
+                .next(partitionTaskletStep)
                 .build();
     }
 
     @Bean
-    public Step partitiopnMasterStep(JobRepository jobRepository, Step partitiopnWorkerStep) {
-        return new StepBuilder(JOB_SUB_STEP, jobRepository)
+    public Step partitionMaster(JobRepository jobRepository, Step partitionWorkerStep) {
+        return new StepBuilder(JOB_FIRST_STEP, jobRepository)
                 .partitioner("partitionMaster", partitionMasterStep)
-                .step(partitiopnWorkerStep)
+                .step(partitionWorkerStep)
                 .gridSize(3)
                 .taskExecutor(taskExecutor)
                 .build();
     }
 
     @Bean
-    public Step partitiopnWorkerStep(JobRepository jobRepository) {
-        return new StepBuilder(JOB_FIRST_STEP, jobRepository)
+    public Step partitionWorkerStep(JobRepository jobRepository) {
+        JdbcBatchItemWriter<BatchData> writer = new JdbcBatchItemWriter<>();
+        writer.setDataSource(dataSource);
+        writer.setSql("INSERT INTO " + PartitionWorker.PARTITION_TARGET_TABLE + " (id, name, processed) VALUES (:id, :name, :processed)");
+        writer.setItemSqlParameterSourceProvider(new BeanPropertyItemSqlParameterSourceProvider<>());
+        writer.afterPropertiesSet();
+        return new StepBuilder(JOB_SUB_STEP, jobRepository)
                 .<BatchData, BatchData>chunk(5, transactionManager)
+                .faultTolerant().retryLimit(3).retry(DataAccessException.class)
+                .skipLimit(10).skip(DataAccessException.class)
                 .reader(partitionWorker)
-                .writer(partitionWorker)
+                .writer(writer)
                 .build();
     }
 
     @Bean
-    public Step partitiopnTaskletStep(JobRepository jobRepository) {
+    public Step partitionTaskletStep(JobRepository jobRepository) {
         return new StepBuilder(JOB_NEXT_STEP, jobRepository)
                 .tasklet(taskletStep)
                 .build();

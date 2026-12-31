@@ -3,26 +3,25 @@ package com.gilbert.spring_boot_batch_service.batch.partition;
 import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.configuration.annotation.StepScope;
-import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.item.ItemReader;
 import org.springframework.batch.infrastructure.item.ItemStream;
-import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
-import java.util.List;
+import java.util.Iterator;
+import java.util.stream.Stream;
 
 @RequiredArgsConstructor
 @StepScope
 @Component
-public class PartitionWorker implements ItemStream, ItemReader<BatchData>, ItemWriter<BatchData> {
+public class PartitionWorker implements ItemStream, ItemReader<BatchData> {
     public static final String PARTITION_TARGET_TABLE = "PARTITION_TARGET_DATA";
     private final JdbcTemplate jdbcTemplate;
-    private List<BatchData> partitionRows;
-    private int rowIndex;
+    private Iterator<BatchData> iterator;
+    private Stream<BatchData> stream;
     private final RowMapper<BatchData> rowMapper = (ResultSet rs, int rowNum) -> {
         BatchData data = new BatchData();
         data.setId(rs.getLong("id"));
@@ -36,30 +35,31 @@ public class PartitionWorker implements ItemStream, ItemReader<BatchData>, ItemW
         Long startId = (Long) executionContext.get("startId");
         Long endId = (Long) executionContext.get("endId");
         if (startId == null || endId == null) {
-            partitionRows = List.of();
+            iterator = java.util.Collections.emptyIterator();
             return;
         }
-        partitionRows = jdbcTemplate.query(
+        // Stream lazily instead of materializing the whole partition in memory.
+        stream = jdbcTemplate.queryForStream(
                 "SELECT id, name, processed FROM " + PartitionMasterStep.PARTITION_SOURCE_TABLE
-                        + " WHERE id BETWEEN ? AND ?",
+                        + " WHERE id BETWEEN ? AND ? ORDER BY id",
                 rowMapper, startId, endId);
-        rowIndex = 0;
+        iterator = stream.iterator();
     }
 
     @Override
     public BatchData read() {
-        if (partitionRows == null || rowIndex >= partitionRows.size()) {
+        if (iterator == null || !iterator.hasNext()) {
             return null; // 청크 종료 신호
         }
-        return partitionRows.get(rowIndex++);
+        return iterator.next();
     }
 
     @Override
-    public void write(Chunk<? extends BatchData> chunk) {
-        for (BatchData data : chunk) {
-            jdbcTemplate.update("INSERT INTO " + PARTITION_TARGET_TABLE
-                    + " (id, name, processed) VALUES (?, ?, ?)",
-                    data.getId(), data.getName(), data.getProcessed());
+    public void close() {
+        if (stream != null) {
+            stream.close();
+            stream = null;
         }
+        iterator = null;
     }
 }

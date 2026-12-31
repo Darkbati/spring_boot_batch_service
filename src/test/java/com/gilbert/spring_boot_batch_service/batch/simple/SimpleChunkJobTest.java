@@ -37,6 +37,12 @@ class SimpleChunkJobTest {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + SimpleChunkJobConfig.TEST_TABLE
                 + " (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50), processed INT)");
         jdbcTemplate.execute("DELETE FROM " + SimpleChunkJobConfig.TEST_TABLE);
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + SimpleChunkJobConfig.SOURCE_TABLE
+                + " (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50), processed INT)");
+        jdbcTemplate.execute("DELETE FROM " + SimpleChunkJobConfig.SOURCE_TABLE);
+        for (int i = 1; i <= 50; i++) {
+            jdbcTemplate.update("INSERT INTO " + SimpleChunkJobConfig.SOURCE_TABLE + " (name, processed) VALUES (?, 0)", "row-" + i);
+        }
     }
 
     @Test

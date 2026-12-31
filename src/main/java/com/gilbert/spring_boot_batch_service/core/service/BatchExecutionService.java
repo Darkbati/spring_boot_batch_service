@@ -79,6 +79,12 @@ public class BatchExecutionService {
 
         JobParameters jobParameters = new JobParameters(new java.util.HashSet<>(JobParameterUtil.convertRawToParamMap(jobExecuter.getParameter()).values()));
         JobExecution jobExecution = jobLauncher.run(job, jobParameters);
+        // SYNC launch: wait until the (async) launcher reaches a terminal state.
+        long deadline = System.currentTimeMillis() + 60_000;
+        while (jobExecution.getStatus().isRunning() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(500);
+            jobExecution = jobExplorer.getJobExecution(jobExecution.getId());
+        }
         log.info("Starting {} with {} and Status {}", jobExecuter.getName(), jobExecuter, jobExecution.getStatus().name());
 
         return JobExecutionData.builder()

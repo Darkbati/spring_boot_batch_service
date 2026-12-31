@@ -1,5 +1,6 @@
 package com.gilbert.spring_boot_batch_service.core.advice;
 
+import com.gilbert.spring_boot_batch_service.core.advice.exception.AdviceBaseException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.BatchJobException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.RequestParameterException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.SchedulerCustomException;
@@ -21,28 +22,28 @@ import java.lang.reflect.InvocationTargetException;
 public class GlobalAdviseController {
     @ExceptionHandler(value = {RequestParameterException.class, BatchJobException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    protected ResponseEntity<ErrorResponse> handlerRequestParameterException(RequestParameterException e) {
+    public ResponseEntity<ErrorResponse> handlerRequestParameterException(AdviceBaseException e) {
         log.error(e.getMessage(), e);
         return ErrorResponse.make(e);
     }
 
     @ExceptionHandler(value = {SchedulerCustomException.class})
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    protected ResponseEntity<ErrorResponse> handlerSchedulerCustomException(SchedulerCustomException e) {
+    public ResponseEntity<ErrorResponse> handlerSchedulerCustomException(SchedulerCustomException e) {
         log.error(e.getMessage(), e);
         return ErrorResponse.make(e);
     }
 
     @ExceptionHandler(value = {InvocationTargetException.class})
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    protected ResponseEntity<ErrorResponse> handlerInvocationTargetException(InvocationTargetException e) {
+    public ResponseEntity<ErrorResponse> handlerInvocationTargetException(InvocationTargetException e) {
         log.error(e.getMessage(), e);
         return ErrorResponse.makeInternal(e);
     }
 
     @ExceptionHandler(value = {Exception.class})
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    protected ResponseEntity<ErrorResponse> handlerException(Exception e) {
+    public ResponseEntity<ErrorResponse> handlerException(Exception e) {
         log.error(e.getMessage(), e);
         return ErrorResponse.makeInternal(e);
     }

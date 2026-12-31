@@ -15,13 +15,16 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.SimpleAsyncTaskExecutor;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @Slf4j
 @RequiredArgsConstructor
 @Configuration
 public class ParallelStepConfig {
-    private final String JOB_NAME = "Parralel_Job";
+    private final String JOB_NAME = "Parallel_Job";
+    public static final String SOURCE_TABLE = "PARALLEL_SOURCE_DATA";
     private final JobRepository jobRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     @ServiceBatchJob(name = JOB_NAME, description = "")
     @Bean
@@ -52,45 +55,33 @@ public class ParallelStepConfig {
 
     @Bean
     public Step parallelStep1() {
-        return new StepBuilder("step1", jobRepository)
-                .tasklet((contribution, chunkContext) -> {
-                    for (int i = 1; i < 10; i++) {
-                        log.info("[Step1] : {}", i);
-                    }
-                    return RepeatStatus.FINISHED;
-                }).build();
+        return new StepBuilder("step1", jobRepository).tasklet(markRange("step1", 1, 10)).build();
     }
 
     @Bean
     public Step parallelStep2() {
-        return new StepBuilder("step2", jobRepository)
-                .tasklet((contribution, chunkContext) -> {
-                    for (int i = 11; i < 21; i++) {
-                        log.info("[Step2] : {}", i);
-                    }
-                    return RepeatStatus.FINISHED;
-                }).build();
+        return new StepBuilder("step2", jobRepository).tasklet(markRange("step2", 11, 20)).build();
     }
 
     @Bean
     public Step parallelStep3() {
-        return new StepBuilder("step3", jobRepository)
-                .tasklet((contribution, chunkContext) -> {
-                    for (int i = 21; i < 31; i++) {
-                        log.info("[Step3] : {}", i);
-                    }
-                    return RepeatStatus.FINISHED;
-                }).build();
+        return new StepBuilder("step3", jobRepository).tasklet(markRange("step3", 21, 30)).build();
     }
 
     @Bean
     public Step parallelStep4() {
-        return new StepBuilder("step4", jobRepository)
-                .tasklet((contribution, chunkContext) -> {
-                    for (int i = 31; i < 41; i++) {
-                        log.info("[Step4] : {}", i);
-                    }
-                    return RepeatStatus.FINISHED;
-                }).build();
+        return new StepBuilder("step4", jobRepository).tasklet(markRange("step4", 31, 40)).build();
+    }
+
+    private org.springframework.batch.core.step.tasklet.Tasklet markRange(String step, long from, long to) {
+        return (contribution, chunkContext) -> {
+            int updated = jdbcTemplate.update(
+                    "UPDATE " + SOURCE_TABLE + " SET processed = 1 WHERE id BETWEEN ? AND ? AND processed = 0", from, to);
+            log.info("[{}] processed rows {}..{}: {}", step, from, to, updated);
+            if (updated != to - from + 1) {
+                throw new IllegalStateException(step + " expected " + (to - from + 1) + " rows, updated " + updated);
+            }
+            return RepeatStatus.FINISHED;
+        };
     }
 }

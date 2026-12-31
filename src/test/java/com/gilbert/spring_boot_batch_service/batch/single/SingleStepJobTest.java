@@ -35,6 +35,12 @@ class SingleStepJobTest {
         jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + SingleStepConfig.SINGLE_TEST_TABLE
                 + " (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50), processed INT)");
         jdbcTemplate.execute("DELETE FROM " + SingleStepConfig.SINGLE_TEST_TABLE);
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + SingleStepConfig.SOURCE_TABLE
+                + " (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50), processed INT)");
+        jdbcTemplate.execute("DELETE FROM " + SingleStepConfig.SOURCE_TABLE);
+        for (int i = 1; i <= 30; i++) {
+            jdbcTemplate.update("INSERT INTO " + SingleStepConfig.SOURCE_TABLE + " (name, processed) VALUES (?, 0)", "single-row-" + i);
+        }
     }
 
     @Test

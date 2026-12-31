@@ -74,8 +74,7 @@ public class BatchJobService {
     }
 
     public BatchJob job(String jobName) throws Exception {
-        JobInstance instance = jobExplorer.getLastJobInstance(jobName);
-        if (instance == null) {
+        if (jobRegistry.getJob(jobName) == null) {
             throw BatchJobException.NOT_FOUND_JOB;
         }
 
