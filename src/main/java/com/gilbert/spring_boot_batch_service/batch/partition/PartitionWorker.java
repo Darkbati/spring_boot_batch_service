@@ -11,7 +11,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
 import java.sql.ResultSet;
-import java.util.List;
+import java.util.Iterator;
+import java.util.stream.Stream;
 
 @RequiredArgsConstructor
 @StepScope
@@ -19,8 +20,8 @@ import java.util.List;
 public class PartitionWorker implements ItemStream, ItemReader<BatchData> {
     public static final String PARTITION_TARGET_TABLE = "PARTITION_TARGET_DATA";
     private final JdbcTemplate jdbcTemplate;
-    private List<BatchData> partitionRows;
-    private int rowIndex;
+    private Iterator<BatchData> iterator;
+    private Stream<BatchData> stream;
     private final RowMapper<BatchData> rowMapper = (ResultSet rs, int rowNum) -> {
         BatchData data = new BatchData();
         data.setId(rs.getLong("id"));
@@ -34,21 +35,31 @@ public class PartitionWorker implements ItemStream, ItemReader<BatchData> {
         Long startId = (Long) executionContext.get("startId");
         Long endId = (Long) executionContext.get("endId");
         if (startId == null || endId == null) {
-            partitionRows = List.of();
+            iterator = java.util.Collections.emptyIterator();
             return;
         }
-        partitionRows = jdbcTemplate.query(
+        // Stream lazily instead of materializing the whole partition in memory.
+        stream = jdbcTemplate.queryForStream(
                 "SELECT id, name, processed FROM " + PartitionMasterStep.PARTITION_SOURCE_TABLE
-                        + " WHERE id BETWEEN ? AND ?",
+                        + " WHERE id BETWEEN ? AND ? ORDER BY id",
                 rowMapper, startId, endId);
-        rowIndex = 0;
+        iterator = stream.iterator();
     }
 
     @Override
     public BatchData read() {
-        if (partitionRows == null || rowIndex >= partitionRows.size()) {
+        if (iterator == null || !iterator.hasNext()) {
             return null; // 청크 종료 신호
         }
-        return partitionRows.get(rowIndex++);
+        return iterator.next();
+    }
+
+    @Override
+    public void close() {
+        if (stream != null) {
+            stream.close();
+            stream = null;
+        }
+        iterator = null;
     }
 }
