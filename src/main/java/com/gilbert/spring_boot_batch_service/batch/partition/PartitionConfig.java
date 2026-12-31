@@ -13,8 +13,9 @@ import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.TaskExecutor;
-
-import java.util.List;
+import org.springframework.batch.infrastructure.item.database.BeanPropertyItemSqlParameterSourceProvider;
+import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
+import javax.sql.DataSource;
 
 @Slf4j
 @RequiredArgsConstructor
@@ -32,6 +33,7 @@ public class PartitionConfig {
 
     private final TaskExecutor taskExecutor;
     private final PlatformTransactionManager transactionManager;
+    private final DataSource dataSource;
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
@@ -44,7 +46,7 @@ public class PartitionConfig {
 
     @Bean
     public Step partitiopnMasterStep(JobRepository jobRepository, Step partitiopnWorkerStep) {
-        return new StepBuilder(JOB_SUB_STEP, jobRepository)
+        return new StepBuilder(JOB_FIRST_STEP, jobRepository)
                 .partitioner("partitionMaster", partitionMasterStep)
                 .step(partitiopnWorkerStep)
                 .gridSize(3)
@@ -54,10 +56,15 @@ public class PartitionConfig {
 
     @Bean
     public Step partitiopnWorkerStep(JobRepository jobRepository) {
-        return new StepBuilder(JOB_FIRST_STEP, jobRepository)
+        JdbcBatchItemWriter<BatchData> writer = new JdbcBatchItemWriter<>();
+        writer.setDataSource(dataSource);
+        writer.setSql("INSERT INTO " + PartitionWorker.PARTITION_TARGET_TABLE + " (id, name, processed) VALUES (:id, :name, :processed)");
+        writer.setItemSqlParameterSourceProvider(new BeanPropertyItemSqlParameterSourceProvider<>());
+        writer.afterPropertiesSet();
+        return new StepBuilder(JOB_SUB_STEP, jobRepository)
                 .<BatchData, BatchData>chunk(5, transactionManager)
                 .reader(partitionWorker)
-                .writer(partitionWorker)
+                .writer(writer)
                 .build();
     }
 

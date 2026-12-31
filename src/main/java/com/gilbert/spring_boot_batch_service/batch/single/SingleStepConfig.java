@@ -1,6 +1,7 @@
 package com.gilbert.spring_boot_batch_service.batch.single;
 
 import com.gilbert.spring_boot_batch_service.core.annotation.ServiceBatchJob;
+import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.job.Job;
@@ -9,7 +10,11 @@ import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.database.BeanPropertyItemSqlParameterSourceProvider;
+import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
 import org.springframework.batch.infrastructure.item.support.ListItemReader;
+import org.springframework.batch.infrastructure.item.ItemProcessor;
+import javax.sql.DataSource;
 import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.context.annotation.Bean;
@@ -32,7 +37,7 @@ public class SingleStepConfig {
 
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
-    private final JdbcTemplate jdbcTemplate;
+    private final DataSource dataSource;
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
@@ -44,19 +49,23 @@ public class SingleStepConfig {
 
     @Bean
     public Step singleStep() {
-        ItemWriter<String> writer = chunk -> chunk.forEach(item ->
-                jdbcTemplate.update("INSERT INTO " + SINGLE_TEST_TABLE + " (name, processed) VALUES (?, 1)", item));
-
+        ItemProcessor<BatchData, BatchData> processor = item -> { item.setProcessed(1); return item; };
+        JdbcBatchItemWriter<BatchData> writer = new JdbcBatchItemWriter<>();
+        writer.setDataSource(dataSource);
+        writer.setSql("INSERT INTO " + SINGLE_TEST_TABLE + " (name, processed) VALUES (:name, :processed)");
+        writer.setItemSqlParameterSourceProvider(new BeanPropertyItemSqlParameterSourceProvider<>());
+        writer.afterPropertiesSet();
         return new StepBuilder(JOB_STEP_NAME, jobRepository)
-                .<String, String>chunk(10, transactionManager)
+                .<BatchData, BatchData>chunk(10, transactionManager)
                 .reader(new ListItemReader<>(buildRows(ROW_COUNT)))
+                .processor(processor)
                 .writer(writer)
                 .build();
     }
 
-    private List<String> buildRows(int count) {
+    private List<BatchData> buildRows(int count) {
         return IntStream.rangeClosed(1, count)
-                .mapToObj(i -> "single-row-" + i)
+                .mapToObj(i -> { BatchData d = new BatchData(); d.setName("single-row-" + i); d.setProcessed(0); return d; })
                 .toList();
     }
 }

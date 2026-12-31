@@ -3,11 +3,9 @@ package com.gilbert.spring_boot_batch_service.batch.partition;
 import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import org.springframework.batch.core.configuration.annotation.StepScope;
-import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.item.ItemReader;
 import org.springframework.batch.infrastructure.item.ItemStream;
-import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
@@ -18,7 +16,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @StepScope
 @Component
-public class PartitionWorker implements ItemStream, ItemReader<BatchData>, ItemWriter<BatchData> {
+public class PartitionWorker implements ItemStream, ItemReader<BatchData> {
     public static final String PARTITION_TARGET_TABLE = "PARTITION_TARGET_DATA";
     private final JdbcTemplate jdbcTemplate;
     private List<BatchData> partitionRows;
@@ -52,14 +50,5 @@ public class PartitionWorker implements ItemStream, ItemReader<BatchData>, ItemW
             return null; // 청크 종료 신호
         }
         return partitionRows.get(rowIndex++);
-    }
-
-    @Override
-    public void write(Chunk<? extends BatchData> chunk) {
-        for (BatchData data : chunk) {
-            jdbcTemplate.update("INSERT INTO " + PARTITION_TARGET_TABLE
-                    + " (id, name, processed) VALUES (?, ?, ?)",
-                    data.getId(), data.getName(), data.getProcessed());
-        }
     }
 }

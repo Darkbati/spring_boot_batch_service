@@ -1,6 +1,7 @@
 package com.gilbert.spring_boot_batch_service.batch.simple;
 
 import com.gilbert.spring_boot_batch_service.core.annotation.ServiceBatchJob;
+import com.gilbert.spring_boot_batch_service.dto.BatchData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.job.Job;
@@ -10,7 +11,12 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.core.step.tasklet.Tasklet;
 import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.batch.infrastructure.item.database.BeanPropertyItemSqlParameterSourceProvider;
+import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
 import org.springframework.batch.infrastructure.item.support.ListItemReader;
+import org.springframework.batch.infrastructure.item.ItemProcessor;
+import org.springframework.batch.infrastructure.item.ItemWriter;
+import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,6 +43,7 @@ public class SimpleChunkJobConfig {
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
     private final JdbcTemplate jdbcTemplate;
+    private final DataSource dataSource;
 
     @ServiceBatchJob(name = JOB_NAME, description = "Simple chunk job with insert and verify steps")
     @Bean
@@ -50,11 +57,24 @@ public class SimpleChunkJobConfig {
     @Bean
     public Step insertStep() {
         return new StepBuilder(INSERT_STEP_NAME, jobRepository)
-                .chunk(10, transactionManager)
+                .<BatchData, BatchData>chunk(10, transactionManager)
                 .reader(new ListItemReader<>(buildRows(ROW_COUNT)))
-                .writer(items -> items.forEach(item ->
-                        jdbcTemplate.update("INSERT INTO " + TEST_TABLE + " (name, processed) VALUES (?, 1)", item.toString())))
+                .processor(markProcessed())
+                .writer(batchWriter())
                 .build();
+    }
+
+    private ItemProcessor<BatchData, BatchData> markProcessed() {
+        return item -> { item.setProcessed(1); return item; };
+    }
+
+    private ItemWriter<BatchData> batchWriter() {
+        JdbcBatchItemWriter<BatchData> writer = new JdbcBatchItemWriter<>();
+        writer.setDataSource(dataSource);
+        writer.setSql("INSERT INTO " + TEST_TABLE + " (name, processed) VALUES (:name, :processed)");
+        writer.setItemSqlParameterSourceProvider(new BeanPropertyItemSqlParameterSourceProvider<>());
+        writer.afterPropertiesSet();
+        return writer;
     }
 
     @Bean
@@ -72,9 +92,9 @@ public class SimpleChunkJobConfig {
                 .build();
     }
 
-    private List<String> buildRows(int count) {
+    private List<BatchData> buildRows(int count) {
         return IntStream.rangeClosed(1, count)
-                .mapToObj(i -> "row-" + i)
+                .mapToObj(i -> { BatchData d = new BatchData(); d.setName("row-" + i); d.setProcessed(0); return d; })
                 .toList();
     }
 }
