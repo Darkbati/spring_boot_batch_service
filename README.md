@@ -7,7 +7,7 @@ Spring Boot 4.2.1 + Spring Batch 6.1.1 + Quartz 예제 서비스.
 
 | 잡 | 모델 | 설명 |
 |---|---|---|
-| `SimpleChunk_Job` | 청크 10 + 검증 Tasklet | `ListItemReader` → `ItemProcessor` → `JdbcBatchItemWriter` |
+| `SimpleChunk_Job` | 청크 10 + 검증 Tasklet | `JdbcPagingItemReader` → `ItemProcessor` → `JdbcBatchItemWriter` |
 | `Single_Job` | 청크 10 | 동일 패턴의 단일 스텝 |
 | `Parallel_Job` | `Flow.split` 병렬 | 3개 Flow (flow1은 step1→step4 순차) |
 | `PartitionJob` | Partitioner gridSize 3 | `id` 구간 분할, Worker 청크 5 |
@@ -35,4 +35,11 @@ export DB_PASSWORD=<password>   # 필수, DB_HOST/DB_PORT/DB_NAME/DB_USERNAME �
 ```bash
 docker build -t spring-batch-runtime .
 docker run -e DB_PASSWORD=<password> -p 8080:8080 spring-batch-runtime
+```
+
+## Kubernetes
+
+```bash
+kubectl create secret generic spring-batch-secret --from-literal=DB_PASSWORD=<password>
+kubectl apply -f k8s/spring-batch.yaml
 ```
