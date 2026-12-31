@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.DataAccessException;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -58,6 +59,8 @@ public class SimpleChunkJobConfig {
     public Step insertStep() {
         return new StepBuilder(INSERT_STEP_NAME, jobRepository)
                 .<BatchData, BatchData>chunk(10, transactionManager)
+                .faultTolerant().retryLimit(3).retry(DataAccessException.class)
+                .skipLimit(10).skip(DataAccessException.class)
                 .reader(new ListItemReader<>(buildRows(ROW_COUNT)))
                 .processor(markProcessed())
                 .writer(batchWriter())

@@ -9,6 +9,7 @@ import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.DataAccessException;
 import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -63,6 +64,8 @@ public class PartitionConfig {
         writer.afterPropertiesSet();
         return new StepBuilder(JOB_SUB_STEP, jobRepository)
                 .<BatchData, BatchData>chunk(5, transactionManager)
+                .faultTolerant().retryLimit(3).retry(DataAccessException.class)
+                .skipLimit(10).skip(DataAccessException.class)
                 .reader(partitionWorker)
                 .writer(writer)
                 .build();
