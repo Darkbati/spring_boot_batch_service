@@ -38,15 +38,15 @@ public class PartitionConfig {
 
     @ServiceBatchJob(name = JOB_NAME, description = JOB_DESCRIPTION)
     @Bean
-    public Job partitionJob(JobRepository jobRepository, Step partitionMasterStep, Step partitionTaskletStep) {
+    public Job partitionJob(JobRepository jobRepository, Step partitionMaster, Step partitionTaskletStep) {
         return new JobBuilder(JOB_NAME, jobRepository)
-                .start(partitionMasterStep)
+                .start(partitionMaster)
                 .next(partitionTaskletStep)
                 .build();
     }
 
     @Bean
-    public Step partitionMasterStep(JobRepository jobRepository, Step partitionWorkerStep) {
+    public Step partitionMaster(JobRepository jobRepository, Step partitionWorkerStep) {
         return new StepBuilder(JOB_FIRST_STEP, jobRepository)
                 .partitioner("partitionMaster", partitionMasterStep)
                 .step(partitionWorkerStep)
