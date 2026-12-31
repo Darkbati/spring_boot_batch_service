@@ -1,6 +1,8 @@
 package com.gilbert.spring_boot_batch_service.batch.parallel;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.JobParameters;
@@ -24,6 +26,19 @@ class ParallelStepJobTest {
 
     @Autowired
     private JobExplorer jobExplorer;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeEach
+    void setUp() {
+        jdbcTemplate.execute("CREATE TABLE IF NOT EXISTS " + ParallelStepConfig.SOURCE_TABLE
+                + " (id BIGINT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50), processed INT)");
+        jdbcTemplate.execute("DELETE FROM " + ParallelStepConfig.SOURCE_TABLE);
+        for (int i = 1; i <= 40; i++) {
+            jdbcTemplate.update("INSERT INTO " + ParallelStepConfig.SOURCE_TABLE + " (id, name, processed) VALUES (?, ?, 0)", i, "parallel-row-" + i);
+        }
+    }
 
     @Test
     void parallelJobShouldCompleteAllFlows() throws Exception {
@@ -52,5 +67,8 @@ class ParallelStepJobTest {
                 "Parallel job did not complete. Exit message: " + execution.getExitStatus());
         assertEquals(4, execution.getStepExecutions().size(),
                 "All 4 parallel steps (step1-4) should have been executed");
+        Integer processed = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM " + ParallelStepConfig.SOURCE_TABLE + " WHERE processed = 1", Integer.class);
+        assertEquals(40, processed, "All 40 rows should be processed by the parallel steps");
     }
 }
