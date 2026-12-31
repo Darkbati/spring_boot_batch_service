@@ -1,5 +1,6 @@
 package com.gilbert.spring_boot_batch_service.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Builder;
 import lombok.Data;
 import org.springframework.batch.core.BatchStatus;
@@ -17,6 +18,7 @@ import java.util.Collection;
 public class JobExecutionData {
     private Long id;
     private Integer version;
+    @JsonIgnore
     private JobInstance jobInstance;
     private Collection<StepExecution> stepExecutions;
     private JobParameters jobParameters;
