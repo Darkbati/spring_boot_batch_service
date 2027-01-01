@@ -57,6 +57,8 @@ public class PartitionWorker implements ItemStream, ItemReader<BatchData>, ItemW
     @Override
     public void write(Chunk<? extends BatchData> chunk) {
         for (BatchData data : chunk) {
+            // Idempotent re-runs: target PK is the source id, so replace any prior copy.
+            jdbcTemplate.update("DELETE FROM " + PARTITION_TARGET_TABLE + " WHERE id = ?", data.getId());
             jdbcTemplate.update("INSERT INTO " + PARTITION_TARGET_TABLE
                     + " (id, name, processed) VALUES (?, ?, ?)",
                     data.getId(), data.getName(), data.getProcessed());

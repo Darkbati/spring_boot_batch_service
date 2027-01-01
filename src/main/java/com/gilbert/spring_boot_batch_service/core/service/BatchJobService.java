@@ -74,11 +74,11 @@ public class BatchJobService {
     }
 
     public BatchJob job(String jobName) throws Exception {
-        JobInstance instance = jobExplorer.getLastJobInstance(jobName);
-        if (instance == null) {
+        // A registered job that has never run has no JobInstance yet; return its
+        // registered metadata instead of 404. Only unknown names are errors.
+        if (!jobRegistry.getJobNames().contains(jobName)) {
             throw BatchJobException.NOT_FOUND_JOB;
         }
-
         return getJobDetail(jobName);
     }
 

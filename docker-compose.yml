@@ -1,0 +1,38 @@
+services:
+  # Default: H2 (local profile), no external DB needed.
+  app:
+    build: .
+    image: spring-batch-local:latest
+    container_name: spring-batch-local
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
+      DB_HOST: ${DB_HOST:-host.docker.internal}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-spring_batch}
+      DB_USERNAME: ${DB_USERNAME:-batch_user}
+      DB_PASSWORD: ${DB_PASSWORD:-batch123}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Optional MySQL for dev/stg/prd profiles (SPRING_PROFILES_ACTIVE=dev, DB_HOST=mysql).
+  # Not started by default: the host WSL MySQL is used instead.
+  mysql:
+    image: mysql:8.4
+    container_name: spring-batch-mysql
+    profiles: ["mysql"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: spring_batch
+      MYSQL_USER: batch_user
+      MYSQL_PASSWORD: ${DB_PASSWORD:-batch123}
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: --server-time-zone=Asia/Seoul --character-set-server=utf8mb4
+
+volumes:
+  mysql-data:

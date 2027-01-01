@@ -1,0 +1,7 @@
+.git
+build
+.gradle
+*.md
+image
+k8s-pod.yaml
+Batch.postman_collection.json

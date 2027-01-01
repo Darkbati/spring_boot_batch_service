@@ -24,6 +24,7 @@ public class ErrorResponse {
                 .body(ErrorResponse.builder()
                         .status(errorCode.getHttpStatus().value())
                         .error(errorCode.getHttpStatus().name())
+                        .message(e.getMessage())
                         .build());
     }
 
@@ -31,7 +32,8 @@ public class ErrorResponse {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.builder()
                         .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                        .error(e.getMessage())
+                        .error(HttpStatus.INTERNAL_SERVER_ERROR.name())
+                        .message(e.getMessage())
                         .build());
     }
 }

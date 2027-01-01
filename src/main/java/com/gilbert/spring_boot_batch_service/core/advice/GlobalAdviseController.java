@@ -1,5 +1,6 @@
 package com.gilbert.spring_boot_batch_service.core.advice;
 
+import com.gilbert.spring_boot_batch_service.core.advice.exception.AdviceBaseException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.BatchJobException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.RequestParameterException;
 import com.gilbert.spring_boot_batch_service.core.advice.exception.SchedulerCustomException;
@@ -19,16 +20,10 @@ import java.lang.reflect.InvocationTargetException;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice
 public class GlobalAdviseController {
-    @ExceptionHandler(value = {RequestParameterException.class, BatchJobException.class})
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    protected ResponseEntity<ErrorResponse> handlerRequestParameterException(RequestParameterException e) {
-        log.error(e.getMessage(), e);
-        return ErrorResponse.make(e);
-    }
-
-    @ExceptionHandler(value = {SchedulerCustomException.class})
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    protected ResponseEntity<ErrorResponse> handlerSchedulerCustomException(SchedulerCustomException e) {
+    // Handler parameter must be the common supertype: declaring the method with
+    // RequestParameterException made BatchJobException unresolvable by Spring.
+    @ExceptionHandler(value = {RequestParameterException.class, BatchJobException.class, SchedulerCustomException.class})
+    protected ResponseEntity<ErrorResponse> handlerAdviceException(AdviceBaseException e) {
         log.error(e.getMessage(), e);
         return ErrorResponse.make(e);
     }

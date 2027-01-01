@@ -69,7 +69,7 @@ public class BatchExecutionService {
             throw BatchJobException.NOT_FOUND_JOB;
         }
 
-        Map parameter = new LinkedHashMap<>(jobExecuter.getParameter());
+        Map parameter = new LinkedHashMap<>(jobExecuter.getParameter() == null ? Map.of() : jobExecuter.getParameter());
         if (!parameter.containsKey(RUN_ID)) {
             Random rand = new Random(System.currentTimeMillis());
             String runId = String.format("%d", rand.nextInt(10000000));
@@ -77,20 +77,30 @@ public class BatchExecutionService {
             parameter.put(RUN_ID, runId);
         }
 
-        JobParameters jobParameters = new JobParameters(new java.util.HashSet<>(JobParameterUtil.convertRawToParamMap(jobExecuter.getParameter()).values()));
+        // Use the map that actually received run.id; converting the original
+        // parameter map made re-runs reuse identical parameters and fail.
+        JobParameters jobParameters = new JobParameters(new java.util.HashSet<>(JobParameterUtil.convertRawToParamMap(parameter).values()));
         JobExecution jobExecution = jobLauncher.run(job, jobParameters);
         log.info("Starting {} with {} and Status {}", jobExecuter.getName(), jobExecuter, jobExecution.getStatus().name());
 
+        return toData(jobExecution);
+    }
+
+    private JobExecutionData toData(JobExecution jobExecution) {
         return JobExecutionData.builder()
                 .id(jobExecution.getId())
                 .version(jobExecution.getVersion())
+                .jobInstanceId(jobExecution.getJobInstance() == null ? null : jobExecution.getJobInstance().getInstanceId())
+                .jobName(jobExecution.getJobInstance() == null ? null : jobExecution.getJobInstance().getJobName())
+                .stepExecutions(jobExecution.getStepExecutions().stream()
+                        .map(se -> se.getStepName() + ":" + se.getStatus())
+                        .toList())
                 .jobParameters(jobExecution.getJobParameters())
-                .jobInstance(jobExecution.getJobInstance())
                 .status(jobExecution.getStatus())
                 .createTime(jobExecution.getCreateTime())
                 .lastUpdated(jobExecution.getLastUpdated())
                 .exitStatus(jobExecution.getExitStatus())
-                .jobInstance(jobExecution.getJobInstance()).build();
+                .build();
     }
 
     public Long getJobInstanceId(String jobName) {
@@ -120,15 +130,9 @@ public class BatchExecutionService {
         }
 
         JobExecution jobExecution = jobExplorer.getLastJobExecution(instance);
-        return JobExecutionData.builder()
-                .id(jobExecution.getId())
-                .version(jobExecution.getVersion())
-                .jobParameters(jobExecution.getJobParameters())
-                .jobInstance(jobExecution.getJobInstance())
-                .status(jobExecution.getStatus())
-                .createTime(jobExecution.getCreateTime())
-                .lastUpdated(jobExecution.getLastUpdated())
-                .exitStatus(jobExecution.getExitStatus())
-                .jobInstance(jobExecution.getJobInstance()).build();
+        if (jobExecution == null) {
+            throw BatchJobException.NOT_FOUND_JOB;
+        }
+        return toData(jobExecution);
     }
 }

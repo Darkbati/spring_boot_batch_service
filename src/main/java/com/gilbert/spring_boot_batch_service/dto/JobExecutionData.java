@@ -4,21 +4,22 @@ import lombok.Builder;
 import lombok.Data;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
-import org.springframework.batch.core.job.JobExecution;
-import org.springframework.batch.core.job.JobInstance;
 import org.springframework.batch.core.job.parameters.JobParameters;
-import org.springframework.batch.core.step.StepExecution;
 
 import java.time.LocalDateTime;
-import java.util.Collection;
+import java.util.List;
 
 @Builder
 @Data
 public class JobExecutionData {
     private Long id;
     private Integer version;
-    private JobInstance jobInstance;
-    private Collection<StepExecution> stepExecutions;
+    // Flattened: embedding JobInstance/StepExecution objects serialized
+    // infinitely (JobInstance <-> JobExecution cycle) and blew the JSON
+    // nesting limit on /execution/id/{jobId}.
+    private Long jobInstanceId;
+    private String jobName;
+    private List<String> stepExecutions;
     private JobParameters jobParameters;
     private BatchStatus status;
     private ExitStatus exitStatus;

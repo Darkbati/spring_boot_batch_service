@@ -6,6 +6,7 @@ import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.launch.JobLauncher;
 import org.springframework.batch.core.launch.support.TaskExecutorJobLauncher;
+import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.batch.core.configuration.JobRegistry;
 import org.springframework.batch.core.configuration.support.MapJobRegistry;
 import org.springframework.batch.core.repository.JobRepository;
@@ -31,11 +32,13 @@ public class BatchConfig {
 
     @Bean
     public JobLauncher jobLauncher(JobRepository jobRepository) {
-        TaskExecutor taskExecutor = new SimpleAsyncTaskExecutor(threadPoolTaskExecutor);
-
+        // Synchronous launcher: /execution/sync must return only after the job
+        // finishes. Asynchrony is provided by @Async on asyncLaunch instead.
+        // (The previous TaskExecutorJobLauncher made "sync" return STARTED
+        // immediately and raced with the isRunning guard.)
         TaskExecutorJobLauncher jobLauncher = new TaskExecutorJobLauncher();
         jobLauncher.setJobRepository(jobRepository);
-        jobLauncher.setTaskExecutor(taskExecutor);
+        jobLauncher.setTaskExecutor(new SyncTaskExecutor());
         return jobLauncher;
     }
 
